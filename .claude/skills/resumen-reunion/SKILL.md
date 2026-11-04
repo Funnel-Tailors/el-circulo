@@ -15,6 +15,13 @@ python scripts/transcribe-meeting.py "<ruta del vídeo>" --out "<scratchpad>/reu
 
 - Lánzalo **en segundo plano**. Escribe en vivo, así que se puede mirar el avance en el `.txt`.
 - Usa faster-whisper en GPU si puede. Si no, usa openai-whisper. Si cae a CPU lo avisa y es mucho más lento: en Windows suele ser porque faltan `pip install nvidia-cublas-cu12 "nvidia-cudnn-cu12==9.*"`. Con GPU, 50 min de reunión tardan pocos minutos.
+- **En el Mac (Apple Silicon, sin CUDA):** el `python3` del sistema es 3.9 y el script no arranca (`TypeError: unsupported operand type(s) for |`). Además no trae whisper. Monta un venv con el Python de Homebrew y fija `av<16`: con PyAV 16, faster-whisper 1.2 falla con `open() got an unexpected keyword argument 'metadata_errors'`.
+  ```bash
+  /opt/homebrew/bin/python3.12 -m venv <scratchpad>/whisper-venv
+  <scratchpad>/whisper-venv/bin/pip install faster-whisper "av<16"
+  <scratchpad>/whisper-venv/bin/python scripts/transcribe-meeting.py "<vídeo>" --out "<scratchpad>/reunion-AAAA-MM-DD"
+  ```
+  Avisa de que no hay GPU y usa `medium` en CPU, lo cual es normal. Una reunión de 85 min tarda alrededor de 1 h en un M4.
 - Genera `.txt` (bruto) y `.redacted.txt` (sin basura y con credenciales tachadas). Para el resumen y para guardar en el portal se usa **solo el `.redacted.txt`**.
 - Si el script avisa de **posibles credenciales**, díselo al usuario con los minutos: en el vídeo se oyen. Ofrece dos salidas: que el cliente cambie la contraseña, o recortar el tramo sin recodificar (`ffmpeg -ss/-to` de las dos partes + `concat`).
 - Nunca subas el vídeo ni la transcripción a ningún servicio externo. El vídeo lo aloja el usuario y te pasa la URL.
@@ -76,8 +83,11 @@ WHERE NOT EXISTS (SELECT 1 FROM consulting_meetings WHERE project_id = '<project
 ```
 
 ```bash
-npx supabase db query --linked -f <archivo.sql>
+npx supabase db query --remote --yes -f <archivo.sql>
 ```
+
+- Con supabase CLI v3, `--linked` está obsoleto: usa `--remote`. En modo agente, el CLI no ejecuta nada sin confirmación explícita. Para las consultas de lectura (buscar el `project_id`, ver qué reuniones hay ya) usa `--read-only`. `--yes` déjalo solo para el INSERT o el UPDATE, y siempre después del ok del usuario.
+- Antes de crear una reunión, mira cuáles tiene ya el proyecto (`SELECT meeting_date, title FROM consulting_meetings WHERE project_id = ...`) para no transcribir una que ya esté subida.
 
 - Sin `video_url`, el portal muestra "La grabación se está procesando". Cuando el usuario pase la URL:
   - comprueba con `curl -sI <url>` que devuelve 200 y `Content-Type: video/mp4` (o un enlace de YouTube, Vimeo, Loom o Drive, que se embeben solos);
