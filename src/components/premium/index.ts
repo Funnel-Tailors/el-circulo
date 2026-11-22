@@ -41,6 +41,8 @@ export { GlowInput, GlowTextarea } from "./GlowInput";
 
 export { SpotlightCard, SpotlightGrid } from "./SpotlightCard";
 
+export { ParticleButton } from "./ParticleButton";
+
 // Hooks
 export {
   useMousePosition,

@@ -12,7 +12,10 @@ export type CartaBlock =
   | { id: string; type: "list"; items: string[] }
   | { id: string; type: "form"; source: string }
   | { id: string; type: "videos" }
-  | { id: string; type: "screenshots" };
+  | { id: string; type: "screenshots" }
+  /** Mensaje de un alumno (captura de Skool recreada) */
+  /** `image` = pantallazo real; si falta, se recrea con name/time/text */
+  | { id: string; type: "chat"; name: string; time?: string; text: string; image?: string };
 
 export type CartaBlockType = CartaBlock["type"];
 
@@ -26,6 +29,7 @@ export const BLOCK_LABELS: Record<CartaBlockType, string> = {
   form: "Formulario",
   videos: "Testimonios en vídeo",
   screenshots: "Testimonios en pantallazo",
+  chat: "Mensaje de alumno",
 };
 
 export const newBlock = (type: CartaBlockType): CartaBlock => {
@@ -38,6 +42,8 @@ export const newBlock = (type: CartaBlockType): CartaBlock => {
     case "videos":
     case "screenshots":
       return { id, type };
+    case "chat":
+      return { id, type, name: "", time: "", text: "" };
     default:
       return { id, type, text: "" };
   }

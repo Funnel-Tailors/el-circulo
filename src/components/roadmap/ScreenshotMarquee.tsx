@@ -112,8 +112,11 @@ const MobileGrid = ({
 };
 
 // ─── Main component ──────────────────────────────────────────────────────────
-const ScreenshotMarquee = () => {
-  const { images } = useTestimonialScreenshots();
+// `from`/`count` (opcionales) permiten repartir los pantallazos en tandas a lo
+// largo de una carta (p.ej. /cobra-x10). Sin props se pintan todos, como siempre.
+const ScreenshotMarquee = ({ from = 0, count }: { from?: number; count?: number } = {}) => {
+  const { images: all } = useTestimonialScreenshots();
+  const images = count === undefined ? all.slice(from) : all.slice(from, from + count);
   const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
   const sectionRef = useRef<HTMLDivElement>(null);
   const isInView = useInView(sectionRef, { once: true, margin: "-80px" });

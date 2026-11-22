@@ -8,6 +8,8 @@ interface StellarNodeProps extends RoadmapDay {
   isVisible: boolean;
   isExpanded: boolean;
   onToggle: () => void;
+  /** Etiqueta del número ("Día" por defecto; la Bóveda usa "Módulo") */
+  label?: string;
 }
 
 const StellarNode = ({
@@ -19,6 +21,7 @@ const StellarNode = ({
   isVisible,
   isExpanded,
   onToggle,
+  label = "Día",
 }: StellarNodeProps) => {
   const nodeRef = useRef<HTMLDivElement>(null);
   const [isHovered, setIsHovered] = useState(false);
@@ -195,7 +198,7 @@ const StellarNode = ({
           {/* Badge del día */}
           <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/5 border border-white/10 mb-2">
             <span className="text-[9px] md:text-[10px] text-muted-foreground font-semibold tracking-[0.15em] uppercase">
-              Día {day.toString().padStart(2, "0")}
+              {label} {day.toString().padStart(2, "0")}
             </span>
             <motion.span
               className="w-1 h-1 rounded-full bg-white/50"

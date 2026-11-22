@@ -13,9 +13,11 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useCartaBlocks } from "@/hooks/useCartaBlocks";
 import { CartaContent } from "@/pages/Carta";
+import { CARTA_LOW_TICKET_DEFAULT_BLOCKS, CARTA_LOW_TICKET_KEY } from "@/config/carta-low-ticket";
 import {
   BLOCK_LABELS,
   CARTA_DEFAULT_BLOCKS,
+  CARTA_SETTINGS_KEY,
   blocksToText,
   isTextBlock,
   newBlock,
@@ -25,7 +27,7 @@ import {
 
 // El editor trabaja con secciones: todo el texto entre dos CTAs/testimonios es
 // una sola caja de texto; los CTAs y testimonios quedan como separadores.
-type FixedBlock = Extract<CartaBlock, { type: "form" | "videos" | "screenshots" }>;
+type FixedBlock = Extract<CartaBlock, { type: "form" | "videos" | "screenshots" | "chat" }>;
 type Section = { kind: "text"; id: string; text: string } | { kind: "fixed"; block: FixedBlock };
 
 const toSections = (blocks: CartaBlock[]): Section[] => {
@@ -178,6 +180,7 @@ const INSERTABLE = [
   { label: "Formulario (CTA)", make: (): Section => ({ kind: "fixed", block: newBlock("form") as FixedBlock }) },
   { label: "Testimonios en vídeo", make: (): Section => ({ kind: "fixed", block: newBlock("videos") as FixedBlock }) },
   { label: "Testimonios en pantallazo", make: (): Section => ({ kind: "fixed", block: newBlock("screenshots") as FixedBlock }) },
+  { label: "Mensaje de alumno", make: (): Section => ({ kind: "fixed", block: newBlock("chat") as FixedBlock }) },
   { label: "Texto", make: (): Section => ({ kind: "text", id: crypto.randomUUID(), text: "" }) },
 ];
 
@@ -200,8 +203,23 @@ const Insert = ({ onAdd }: { onAdd: (s: Section) => void }) => (
   </div>
 );
 
+type CartaVersion = "lead" | "low";
+
+const VERSIONS: Record<CartaVersion, { label: string; key: string; defaults: CartaBlock[] }> = {
+  lead: { label: "Lead magnet", key: CARTA_SETTINGS_KEY, defaults: CARTA_DEFAULT_BLOCKS },
+  low: { label: "Low ticket", key: CARTA_LOW_TICKET_KEY, defaults: CARTA_LOW_TICKET_DEFAULT_BLOCKS },
+};
+
+// Dos versiones de la carta de /: la del lead magnet (email → vídeo) y la del
+// low ticket (checkout 27€). Mismo editor; cada una en su key de app_settings.
 export default function AdminCarta() {
-  const { blocks: saved, isLoading, save } = useCartaBlocks();
+  const [version, setVersion] = useState<CartaVersion>("lead");
+  return <CartaEditor key={version} version={version} onVersion={setVersion} />;
+}
+
+function CartaEditor({ version, onVersion }: { version: CartaVersion; onVersion: (v: CartaVersion) => void }) {
+  const cfg = VERSIONS[version];
+  const { blocks: saved, isLoading, save } = useCartaBlocks(cfg.key, cfg.defaults);
   const [sections, setSections] = useState<Section[]>([]);
   const [saving, setSaving] = useState(false);
 
@@ -255,19 +273,30 @@ export default function AdminCarta() {
       <div className="sticky top-0 z-10 -mx-6 md:-mx-8 px-6 md:px-8 py-3 bg-background/95 backdrop-blur border-b border-white/10 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-foreground">Carta de ventas</h1>
-          <p className="text-sm text-muted-foreground">
-            Lead magnet en{" "}
-            <a href="/" target="_blank" rel="noreferrer" className="underline">
-              /
+          <div className="mt-1 flex items-center gap-2 text-sm text-muted-foreground">
+            {(Object.keys(VERSIONS) as CartaVersion[]).map((v) => (
+              <button
+                key={v}
+                type="button"
+                onClick={() => {
+                  if (v !== version && (!dirty || confirm("Hay cambios sin guardar. ¿Cambiar de versión y perderlos?"))) onVersion(v);
+                }}
+                className={`rounded-md border px-2 py-0.5 text-xs ${v === version ? "border-white/30 bg-white/10 text-foreground" : "border-transparent hover:text-foreground"}`}
+              >
+                {VERSIONS[v].label}
+              </button>
+            ))}
+            <a href={version === "low" ? "/?modo=low" : "/?modo=lead"} target="_blank" rel="noreferrer" className="underline">
+              ver /
             </a>
-          </p>
+          </div>
         </div>
         <div className="flex items-center gap-2">
           <Button
             variant="ghost"
             size="sm"
             onClick={() => {
-              if (confirm("¿Volver a la carta original? Lo editado se pierde al guardar.")) setSections(toSections(CARTA_DEFAULT_BLOCKS));
+              if (confirm("¿Volver a la carta original? Lo editado se pierde al guardar.")) setSections(toSections(cfg.defaults));
             }}
           >
             Original
@@ -290,7 +319,7 @@ export default function AdminCarta() {
         <TabsContent value="edit" className="space-y-2 pt-4">
           <p className="text-xs text-muted-foreground leading-relaxed">
             Línea en blanco = párrafo nuevo · <code># </code>titular · <code>&gt; </code>destacado ·{" "}
-            <code>- </code>punto de lista · selecciona texto y ⌘U subraya, ⌘I itálica
+            <code>- </code>punto de lista · selecciona texto y ⌘U subraya, ⌘I itálica · <code>~texto~</code> peso ligero
           </p>
           <Insert onAdd={(s) => insertAt(0, s)} />
           {sections.map((s, i) => (
@@ -302,6 +331,34 @@ export default function AdminCarta() {
                   <span className="text-xs font-semibold uppercase tracking-wider text-foreground/80">
                     {s.block.type === "form" ? "CTA · formulario" : BLOCK_LABELS[s.block.type]}
                   </span>
+                  {s.block.type === "chat" && (
+                    <div className="flex w-full flex-wrap items-center gap-2">
+                      <Input
+                        value={s.block.name}
+                        placeholder="Nombre"
+                        onChange={(e) => setBlock(i, { ...s.block, name: e.target.value } as FixedBlock)}
+                        className="h-7 w-48 text-xs"
+                      />
+                      <Input
+                        value={s.block.time ?? ""}
+                        placeholder="Hora"
+                        onChange={(e) => setBlock(i, { ...s.block, time: e.target.value } as FixedBlock)}
+                        className="h-7 w-20 text-xs"
+                      />
+                      <Input
+                        value={s.block.text}
+                        placeholder="Mensaje"
+                        onChange={(e) => setBlock(i, { ...s.block, text: e.target.value } as FixedBlock)}
+                        className="h-7 min-w-[16rem] flex-1 text-xs"
+                      />
+                      <Input
+                        value={s.block.image ?? ""}
+                        placeholder="URL del pantallazo (opcional)"
+                        onChange={(e) => setBlock(i, { ...s.block, image: e.target.value || undefined } as FixedBlock)}
+                        className="h-7 w-full font-mono text-xs"
+                      />
+                    </div>
+                  )}
                   {s.block.type === "form" && (
                     <div className="flex items-center gap-2">
                       <Label className="text-[11px] text-muted-foreground">source</Label>
@@ -333,7 +390,7 @@ export default function AdminCarta() {
         <TabsContent value="preview" className="pt-4">
           {/* Sin interacción: que la vista previa no mande leads de verdad. */}
           <div className="rounded-xl border border-white/10 overflow-hidden pointer-events-none">
-            <CartaContent blocks={blocks} />
+            <CartaContent blocks={blocks} mode={version === "low" ? "low_ticket" : "lead_magnet"} />
           </div>
         </TabsContent>
       </Tabs>

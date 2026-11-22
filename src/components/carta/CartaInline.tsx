@@ -8,8 +8,9 @@ export const U = ({ children }: { children: ReactNode }) => (
 );
 export const I = ({ children }: { children: ReactNode }) => <em className="italic">{children}</em>;
 
-// Convierte el marcado de la carta en nodos: __subrayado__ y *itálica* (anidables).
-const TOKEN = /__(.+?)__|\*(.+?)\*/;
+// Convierte el marcado de la carta en nodos: __subrayado__, *itálica* y ~peso ligero~ (anidables).
+// El peso ligero es Degular 400 (sirve para dar jerarquía dentro de un titular en negro).
+const TOKEN = /__(.+?)__|\*(.+?)\*|~(.+?)~/;
 
 export const renderInline = (text: string, keyPrefix = "k"): ReactNode[] => {
   const out: ReactNode[] = [];
@@ -24,7 +25,8 @@ export const renderInline = (text: string, keyPrefix = "k"): ReactNode[] => {
     if (m.index > 0) out.push(rest.slice(0, m.index));
     const key = `${keyPrefix}-${i++}`;
     if (m[1] !== undefined) out.push(<U key={key}>{renderInline(m[1], key)}</U>);
-    else out.push(<I key={key}>{renderInline(m[2], key)}</I>);
+    else if (m[2] !== undefined) out.push(<I key={key}>{renderInline(m[2], key)}</I>);
+    else out.push(<span key={key} className="font-normal">{renderInline(m[3], key)}</span>);
     rest = rest.slice(m.index + m[0].length);
   }
   return out;

@@ -9,15 +9,35 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import TestimonialsMarquee from "@/components/roadmap/TestimonialsMarquee";
 import ScreenshotMarquee from "@/components/roadmap/ScreenshotMarquee";
 import { supabase } from "@/integrations/supabase/client";
-import { successCases } from "@/data/roadmap";
+import FeaturedInterview from "@/components/roadmap/FeaturedInterview";
+import ShootingStars from "@/components/roadmap/ShootingStars";
+import StellarTimeline from "@/components/roadmap/StellarTimeline";
+import Starfield from "@/components/quiz/Starfield";
+// import { PortalVortex } from "@/components/shared/PortalVortex"; // vórtice del titular desactivado
+import { CobraCheckout } from "@/components/cobra/CobraCheckout";
+import { CHECKOUT_ANCHOR, CobraCta } from "@/components/cobra/CobraCta";
+import { StickyCta } from "@/components/cobra/StickyCta";
+import { featuredInterview, successCases } from "@/data/roadmap";
+import { BOVEDA_TIMELINE } from "@/data/boveda-timeline";
 import { renderInline } from "@/components/carta/CartaInline";
+import { ChatProof } from "@/components/carta/ChatProof";
 import { useCartaBlocks } from "@/hooks/useCartaBlocks";
 import type { CartaBlock } from "@/config/carta";
+import {
+  CARTA_LOW_TICKET_DEFAULT_BLOCKS,
+  CARTA_LOW_TICKET_KEY,
+  CHECKOUT_FORM_SOURCE,
+  cartaMode,
+  type CartaMode,
+} from "@/config/carta-low-ticket";
 
-// Carta de ventas del lead magnet (vídeo de 35 min por email). Capta solo email
-// y lo manda a GHL con las etiquetas "lead magnet" + "oferta" vía
-// submit-lead-magnet, que es lo que dispara la automatización del envío.
-// El contenido son bloques editables desde /admin/carta (config/carta.ts).
+// Carta de ventas de /. Dos modos (config/carta-low-ticket.ts → cartaMode):
+//  · lead_magnet: capta solo email y lo manda a GHL con las etiquetas
+//    "lead magnet" + "oferta" vía submit-lead-magnet (vídeo de 35 min por email).
+//  · low_ticket: vende Cobra x10 (27€). Los `form` se pintan como checkout
+//    (el de carta_final) o como botones que bajan a él, con el empaque de /vsl
+//    (Starfield, estrellas fugaces, vórtice, constelación y Ascendidos).
+// El contenido son bloques editables desde /admin/carta (una key por modo).
 
 const leadSchema = z.object({
   email: z.string().trim().email("Revisa el email"),
@@ -172,12 +192,50 @@ const TextBlock = ({ block }: { block: CartaBlock }) => {
 
 const column = "max-w-[640px] mx-auto px-5";
 
-export const CartaContent = ({ blocks }: { blocks: CartaBlock[] }) => {
+/** `form` que hace de checkout completo en low ticket: carta_final, o el último antes de los vídeos. */
+const checkoutSourceOf = (blocks: CartaBlock[]): string | undefined => {
+  const forms = blocks.filter((b): b is Extract<CartaBlock, { type: "form" }> => b.type === "form");
+  if (forms.some((f) => f.source === CHECKOUT_FORM_SOURCE)) return CHECKOUT_FORM_SOURCE;
+  const videosAt = blocks.findIndex((b) => b.type === "videos");
+  const before = forms.filter((f) => videosAt < 0 || blocks.indexOf(f) < videosAt);
+  return (before[before.length - 1] ?? forms[forms.length - 1])?.source;
+};
+
+const Ascendidos = () => (
+  <div className="mb-10 text-center">
+    <div className="mb-4 flex items-center justify-center gap-4" aria-hidden="true">
+      <div className="h-px w-16 bg-gradient-to-r from-transparent to-border" />
+      <div className="text-xs tracking-widest text-muted-foreground">⟡</div>
+      <div className="h-px w-16 bg-gradient-to-l from-transparent to-border" />
+    </div>
+    <h2 className="mb-3 font-display text-4xl font-black uppercase md:text-5xl">
+      <span className="glow">ASCENDIDOS</span>
+    </h2>
+    <p className="mx-auto max-w-xl text-sm text-muted-foreground">Creativos que recorrieron la Senda y transformaron su negocio</p>
+    <div className="mt-4 flex items-center justify-center gap-4" aria-hidden="true">
+      <div className="h-px w-16 bg-gradient-to-r from-transparent to-border" />
+      <div className="text-xs text-muted-foreground">✦</div>
+      <div className="h-px w-16 bg-gradient-to-l from-transparent to-border" />
+    </div>
+  </div>
+);
+
+export const CartaContent = ({ blocks, mode = "lead_magnet" }: { blocks: CartaBlock[]; mode?: CartaMode }) => {
   const [done, setDone] = useState(false);
   const onSuccess = () => setDone(true);
+  const low = mode === "low_ticket";
+  const checkoutSource = low ? checkoutSourceOf(blocks) : undefined;
 
   return (
-    <div className="min-h-screen bg-background text-foreground overflow-x-hidden">
+    <div className={`min-h-screen bg-background text-foreground overflow-x-hidden ${low ? "relative pb-24 md:pb-0" : ""}`}>
+      {low && (
+        <>
+          <ShootingStars />
+          <Starfield />
+        </>
+      )}
+      {/* En low ticket el contenido va por encima de las capas fijas de estrellas (como en /vsl) */}
+      <div className={low ? "relative z-10" : undefined}>
       <div className="pt-16 md:pt-24" />
       {toSegments(blocks).map((seg) => {
         if (seg.kind === "text") {
@@ -193,19 +251,67 @@ export const CartaContent = ({ blocks }: { blocks: CartaBlock[] }) => {
         switch (b.type) {
           case "heading":
             return (
-              <div key={b.id} className={column}>
-                <h1 className="font-display font-black text-5xl md:text-7xl leading-[1em] tracking-[-0.03em] mb-12">
+              <div key={b.id} className={`${column} ${low ? "relative" : ""}`}>
+                {/* Vórtice detrás del titular: desactivado (Mikel: no pega aquí). Se reactiva descomentando.
+                {low && (
+                  <div aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 -z-0 -translate-x-1/2 -translate-y-1/2 opacity-25">
+                    <PortalVortex sizeClass="w-[30rem] h-[30rem] md:w-[42rem] md:h-[42rem]" rotationSpeed={40} idPrefix="cartaVortex" />
+                  </div>
+                )} */}
+                <h1
+                  className={`relative font-display font-black tracking-[-0.03em] mb-12 ${
+                    low ? "text-[34px] leading-[1.05] sm:text-5xl sm:leading-[1em] md:text-6xl" : "text-5xl md:text-7xl leading-[1em]"
+                  }`}
+                >
                   {renderInline(b.text, b.id)}
                 </h1>
               </div>
             );
           case "form":
+            if (low) {
+              if (b.source === checkoutSource) {
+                return (
+                  <div key={b.id}>
+                    <section className="mx-auto max-w-4xl px-5 pt-10" aria-label="Qué hay dentro">
+                      <StellarTimeline days={BOVEDA_TIMELINE} label="Módulo" />
+                    </section>
+                    <div className={`${column} my-10`}>
+                      <CobraCheckout id={CHECKOUT_ANCHOR} />
+                    </div>
+                  </div>
+                );
+              }
+              return (
+                <div key={b.id} className={`${column} my-10`}>
+                  <CobraCta />
+                </div>
+              );
+            }
             return (
               <div key={b.id} className={`${column} my-10`}>
                 <LeadForm done={done} onSuccess={onSuccess} source={b.source} />
               </div>
             );
+          case "chat":
+            return (
+              <div key={b.id} className={`${column} mb-8`}>
+                <ChatProof name={b.name} time={b.time} text={b.text} image={b.image} />
+              </div>
+            );
           case "videos":
+            if (low) {
+              return (
+                <section key={b.id} className="mx-auto max-w-6xl px-5 pt-16 pb-6" aria-label="Ascendidos">
+                  <Ascendidos />
+                  <div className="mx-auto max-w-4xl">
+                    <FeaturedInterview name={featuredInterview.name} role={featuredInterview.role} videoUrl={featuredInterview.videoUrl} />
+                  </div>
+                  <div className="mt-10">
+                    <TestimonialsMarquee cases={successCases} />
+                  </div>
+                </section>
+              );
+            }
             return (
               <section key={b.id} className="max-w-6xl mx-auto pt-10 pb-6" aria-label="Testimonios en vídeo">
                 <TestimonialsMarquee cases={videoCases} />
@@ -224,15 +330,23 @@ export const CartaContent = ({ blocks }: { blocks: CartaBlock[] }) => {
       <p className="pt-6 pb-20 text-center font-mono text-[11px] uppercase tracking-widest text-muted-foreground/60">
         El Círculo
       </p>
+      </div>
+      {low && <StickyCta />}
     </div>
   );
 };
 
+const MODE = cartaMode();
+
 const Carta = () => {
-  const { blocks, isLoading } = useCartaBlocks();
+  const low = MODE === "low_ticket";
+  const { blocks, isLoading } = useCartaBlocks(
+    low ? CARTA_LOW_TICKET_KEY : undefined, // undefined → carta_blocks (lead magnet)
+    low ? CARTA_LOW_TICKET_DEFAULT_BLOCKS : undefined,
+  );
   // Sin flash de la versión por defecto mientras llega la editada.
   if (isLoading) return <div className="min-h-screen bg-background" />;
-  return <CartaContent blocks={blocks} />;
+  return <CartaContent blocks={blocks} mode={MODE} />;
 };
 
 export default Carta;

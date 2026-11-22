@@ -116,3 +116,25 @@ verify_jwt = false
 
 [functions.push-instantly-sequence]
 verify_jwt = true
+
+# ── La Bóveda (low ticket) ──
+[functions.boveda-checkout]
+verify_jwt = false
+
+[functions.boveda-stripe-webhook]
+verify_jwt = false
+
+[functions.boveda-charge]
+verify_jwt = false
+
+[functions.boveda-redeem]
+verify_jwt = false
+
+[functions.boveda-request-access]
+verify_jwt = false
+
+[functions.boveda-library]
+verify_jwt = true
+
+[functions.boveda-admin]
+verify_jwt = true

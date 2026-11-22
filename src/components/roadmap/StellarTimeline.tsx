@@ -9,6 +9,8 @@ import type { RoadmapDay } from "@/data/roadmap";
 
 interface StellarTimelineProps {
   days: RoadmapDay[];
+  /** Etiqueta del número de cada nodo ("Día" por defecto) */
+  label?: string;
 }
 
 // Mobile Bottom Sheet Component
@@ -16,10 +18,12 @@ const MobileBottomSheet = ({
   isOpen,
   onClose,
   day,
+  label = "Día",
 }: {
   isOpen: boolean;
   onClose: () => void;
   day: RoadmapDay | null;
+  label?: string;
 }) => {
   if (!day) return null;
 
@@ -66,7 +70,7 @@ const MobileBottomSheet = ({
               <div className="text-4xl mb-2">{day.rune}</div>
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/5 border border-white/10 mb-2">
                 <span className="text-[10px] text-muted-foreground font-semibold tracking-[0.2em] uppercase">
-                  Día {day.day.toString().padStart(2, "0")}
+                  {label} {day.day.toString().padStart(2, "0")}
                 </span>
               </div>
               <h3 className="text-xl font-display font-bold text-foreground">
@@ -110,7 +114,7 @@ const MobileBottomSheet = ({
   );
 };
 
-const StellarTimeline = ({ days }: StellarTimelineProps) => {
+const StellarTimeline = ({ days, label = "Día" }: StellarTimelineProps) => {
   const { ref, isVisible } = useScrollReveal(0.1);
   const [expandedIndex, setExpandedIndex] = useState<number | null>(null);
   const [isMobile, setIsMobile] = useState(false);
@@ -170,6 +174,7 @@ const StellarTimeline = ({ days }: StellarTimelineProps) => {
                     isVisible={isVisible}
                     isExpanded={isExpanded}
                     onToggle={() => handleToggle(index)}
+                    label={label}
                   />
 
                   {/* Panel expandido - lado derecho */}
@@ -331,6 +336,7 @@ const StellarTimeline = ({ days }: StellarTimelineProps) => {
                   isVisible={isVisible}
                   isExpanded={isExpanded}
                   onToggle={() => handleToggle(index)}
+                  label={label}
                 />
 
                 {/* Wire conector */}
@@ -351,6 +357,7 @@ const StellarTimeline = ({ days }: StellarTimelineProps) => {
           isOpen={expandedIndex !== null && isMobile}
           onClose={() => setExpandedIndex(null)}
           day={selectedDay}
+          label={label}
         />
       </div>
 

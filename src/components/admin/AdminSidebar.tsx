@@ -12,6 +12,7 @@ import {
   PartyPopper,
   BarChart3,
   Mail,
+  Vault,
 } from "lucide-react";
 import {
   Sidebar,
@@ -55,6 +56,12 @@ const navItems = [
     url: "/admin/carta",
     icon: Mail,
     description: "Carta de ventas del lead magnet (/)",
+  },
+  {
+    title: "Bóveda",
+    url: "/admin/boveda",
+    icon: Vault,
+    description: "Low ticket: ventas, alumnos y clases",
   },
   {
     title: "Gracias VSL",
