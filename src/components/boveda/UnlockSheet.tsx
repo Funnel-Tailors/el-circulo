@@ -24,7 +24,8 @@ export const UnlockSheet = ({ courseSlug, onClose }: UnlockSheetProps) => {
   const navigate = useNavigate();
   const { unlock, catalog } = useBoveda();
   const [status, setStatus] = useState<"idle" | "paying" | "done">("idle");
-  const course = courseSlug ? catalog.getCourse(courseSlug) : undefined;
+  const found = courseSlug ? catalog.getCourse(courseSlug) : undefined;
+  const course = found?.product.comingSoon ? undefined : found; // en "Próximamente" no se vende
   const product = course?.product;
   const testimonial = course ? getTestimonial(course.modules[0]?.testimonial ?? "") : undefined;
   const trailer = course?.lessons.find((l) => l.videoUrl)?.videoUrl ?? null;
@@ -127,7 +128,7 @@ export const UnlockSheet = ({ courseSlug, onClose }: UnlockSheetProps) => {
               </span></MagneticButton>
               <p className="mt-2.5 flex items-center justify-center gap-1.5 text-[11px] text-foreground/40">
                 <CreditCard className="h-3 w-3" />
-                Se cobra en tu tarjeta guardada •••• 4242 · acceso inmediato
+                Se cobra en la tarjeta de tu compra · acceso inmediato
               </p>
             </div>
           </div>

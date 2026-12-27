@@ -29,13 +29,34 @@ export interface Product {
   price_cents: number
   unlocks: string[]
   active: boolean
+  /** En camino: no se vende ni se sirve. También si todas sus secciones lo están. */
+  coming_soon: boolean
+  /** Alguna de sus secciones está en camino */
+  partial: boolean
 }
 
 export async function loadProducts(supabase: any): Promise<Map<string, Product>> {
-  const { data, error } = await supabase.from('boveda_products').select('slug, name, kind, price_cents, unlocks, active')
-  if (error) throw error
-  return new Map((data as Product[]).map((p) => [p.slug, p]))
+  const [{ data, error }, { data: sections, error: secError }] = await Promise.all([
+    supabase.from('boveda_products').select('slug, name, kind, price_cents, unlocks, active, coming_soon'),
+    supabase.from('boveda_sections').select('product_slug, coming_soon'),
+  ])
+  if (error || secError) throw error || secError
+  return new Map((data as Product[]).map((p) => {
+    const own = (sections || []).filter((s: any) => s.product_slug === p.slug)
+    const allSoon = own.length > 0 && own.every((s: any) => s.coming_soon)
+    return [p.slug, { ...p, coming_soon: p.coming_soon || allSoon, partial: own.some((s: any) => s.coming_soon) }]
+  }))
 }
+
+/** Se puede cobrar: activo y no está en "Próximamente". */
+export const isSellable = (p?: Product): p is Product => !!p?.active && !p.coming_soon
+
+export const downsellAvailable = (products: Map<string, Product>) => isSellable(products.get(DOWNSELL_SLUG))
+
+/** El OTO vende la Bóveda entera: solo sale si no queda nada en camino. */
+export const otoAvailable = (products: Map<string, Product>) =>
+  isSellable(products.get(OTO_SLUG)) &&
+  [...products.values()].filter((p) => p.active && p.kind !== 'oto').every((p) => !p.coming_soon && !p.partial)
 
 /** OTO adaptativo: 47€ si ya tiene los 3 bumps, si no el precio del producto (67€). */
 export const otoPriceCents = (owned: string[], products: Map<string, Product>) =>

@@ -4,24 +4,26 @@
  */
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Check, Loader2, Lock, ShieldCheck } from "lucide-react";
+import { Check, Clock, Loader2, Lock, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { GlowInput, MagneticButton } from "@/components/premium";
-import { BUMP_SLUGS, formatEUR, getProduct } from "@/data/boveda-mock";
-import { orderTotalCents } from "@/lib/cobra-order";
+import { BUMP_SLUGS, formatEUR } from "@/data/boveda-mock";
+import { useBovedaProducts } from "@/hooks/useBovedaProducts";
 import { startCheckout } from "@/lib/boveda-api";
 import { cn } from "@/lib/utils";
 
 export const CobraCheckout = ({ id }: { id?: string }) => {
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
-  const [bumps, setBumps] = useState<string[]>([]);
+  const { getProduct } = useBovedaProducts();
+  const [picked, setPicked] = useState<string[]>([]);
+  const bumps = picked.filter((slug) => !getProduct(slug).comingSoon);
   const [submitting, setSubmitting] = useState(false);
   const emailId = `${id ?? "cobra-final"}-email`;
-  const front = getProduct("cobra-x10")!;
-  const total = orderTotalCents(["cobra-x10", ...bumps]);
+  const front = getProduct("cobra-x10");
+  const total = ["cobra-x10", ...bumps].reduce((sum, slug) => sum + getProduct(slug).priceCents, 0);
 
-  const toggle = (slug: string) => setBumps((b) => (b.includes(slug) ? b.filter((s) => s !== slug) : [...b, slug]));
+  const toggle = (slug: string) => setPicked((b) => (b.includes(slug) ? b.filter((s) => s !== slug) : [...b, slug]));
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -47,7 +49,7 @@ export const CobraCheckout = ({ id }: { id?: string }) => {
         <p className="font-display text-xl font-black uppercase tracking-[-0.025em]">{front.name}</p>
         <p className="font-display text-xl font-black">{formatEUR(front.priceCents)}</p>
       </div>
-      <p className="mt-1 text-sm text-foreground/55">La clase de la oferta x10 + avatar de cliente + plantillas + GPTs</p>
+      <p className="mt-1 text-sm text-foreground/55">La clase de la oferta x10 + su GPT</p>
 
       <label className="mt-5 block text-sm text-foreground/70" htmlFor={emailId}>
         Tu email (aquí te llega el acceso)
@@ -66,7 +68,19 @@ export const CobraCheckout = ({ id }: { id?: string }) => {
 
       <div className="mt-5 space-y-3">
         {BUMP_SLUGS.map((slug) => {
-          const p = getProduct(slug)!;
+          const p = getProduct(slug);
+          if (p.comingSoon) {
+            return (
+              <div key={slug} className="flex w-full items-start gap-3 rounded-xl border-2 border-dashed border-white/10 p-4">
+                <Clock className="mt-0.5 h-5 w-5 shrink-0 text-foreground/30" />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[15px] font-semibold leading-snug text-foreground/45">{p.name}</span>
+                  <span className="mt-1 block text-sm leading-snug text-foreground/35">{p.description}</span>
+                </span>
+                <span className="shrink-0 rounded-full border border-white/15 px-2.5 py-1 text-[11px] text-foreground/55">Próximamente</span>
+              </div>
+            );
+          }
           const on = bumps.includes(slug);
           return (
             <button

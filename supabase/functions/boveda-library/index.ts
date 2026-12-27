@@ -26,7 +26,13 @@ Deno.serve(async (req) => {
 
     const unlocked = unlockedProducts(owned, products, member.founder)
     const sectionProduct = new Map((sections.data || []).map((s: any) => [s.slug, s.product_slug]))
-    const isOpen = (sectionSlug: string) => unlocked.has(sectionProduct.get(sectionSlug) as string)
+    const soonSections = new Set(
+      (sections.data || []).filter((s: any) => s.coming_soon || products.get(s.product_slug)?.coming_soon).map((s: any) => s.slug),
+    )
+    const isOpen = (sectionSlug: string) => !soonSections.has(sectionSlug) && unlocked.has(sectionProduct.get(sectionSlug) as string)
+    // `available` distingue "bloqueado" de "en camino": a ambos les llega la URL a null
+    const hasUrl = (url: string | null) => /^https?:\/\/[^/\s]+/.test(url || '')
+    const available = (sectionSlug: string, url: string | null) => !soonSections.has(sectionSlug) && hasUrl(url)
 
     const { data: full } = await supabase
       .from('boveda_products').select('slug, name, kind, price_cents, unlocks, pitch, description, sort').eq('active', true).order('sort')
@@ -42,10 +48,10 @@ Deno.serve(async (req) => {
       founder: member.founder,
       owned,
       unlocked: [...unlocked],
-      products: full || [],
-      sections: sections.data || [],
-      lessons: (lessons.data || []).map((l: any) => ({ ...l, video_url: isOpen(l.section_slug) ? l.video_url : null })),
-      resources: (resources.data || []).map((r: any) => ({ ...r, url: isOpen(r.section_slug) ? r.url : null })),
+      products: (full || []).map((p: any) => ({ ...p, coming_soon: !!products.get(p.slug)?.coming_soon })),
+      sections: (sections.data || []).map((s: any) => ({ ...s, coming_soon: soonSections.has(s.slug) })),
+      lessons: (lessons.data || []).map((l: any) => ({ ...l, available: available(l.section_slug, l.video_url), video_url: isOpen(l.section_slug) ? l.video_url : null })),
+      resources: (resources.data || []).map((r: any) => ({ ...r, available: available(r.section_slug, r.url), url: isOpen(r.section_slug) && hasUrl(r.url) ? r.url : null })),
       progress: progress.data || [],
       founder_line: founderLine,
     })

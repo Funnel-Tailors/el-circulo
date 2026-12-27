@@ -20,6 +20,8 @@ export interface BovedaProduct {
   pitch: string;
   /** Descripción de la tarjeta del curso (aula estilo Skool) */
   description?: string;
+  /** "Próximamente": se enseña pero no se vende ni se abre */
+  comingSoon?: boolean;
 }
 
 export interface BovedaLesson {
@@ -28,12 +30,15 @@ export interface BovedaLesson {
   description?: string;
   /** null = clase todavía sin subir */
   videoUrl: string | null;
+  /** Lista para verse. En vivo lo dice el servidor (a lo bloqueado la URL le llega a null). */
+  available?: boolean;
 }
 
 export interface BovedaResource {
   title: string;
   kind: "pdf" | "plantilla" | "swipe";
   url: string;
+  available?: boolean;
 }
 
 export interface BovedaGpt {
@@ -41,6 +46,7 @@ export interface BovedaGpt {
   description: string;
   url: string;
   icon: string;
+  available?: boolean;
 }
 
 export interface BovedaModule {
@@ -56,6 +62,8 @@ export interface BovedaModule {
   testimonial: string;
   /** Solo se consigue con el OTO / downsell */
   exclusive?: boolean;
+  /** Sección en camino dentro de un curso que sí está a la venta */
+  comingSoon?: boolean;
 }
 
 const V = {
@@ -127,6 +135,7 @@ export const BOVEDA_MODULES: BovedaModule[] = [
     resources: [{ title: "Hoja de avatar", kind: "plantilla", url: "#" }],
     gpts: [GPT.avatar],
     testimonial: "Ariadna",
+    comingSoon: true,
   },
   {
     slug: "anuncios",
@@ -134,7 +143,7 @@ export const BOVEDA_MODULES: BovedaModule[] = [
     title: "Kit completo de anuncios",
     subtitle: "Del anuncio que vende tu servicio a la campaña que filtra a los que pagan",
     lessons: [
-      { id: "anuncios-1", title: "Cómo escribir ads que vendan tu servicio", videoUrl: V.campana },
+      { id: "anuncios-1", title: "Cómo escribir ads que vendan tu servicio", videoUrl: null },
       { id: "anuncios-2", title: "Cómo crear tu campaña", videoUrl: V.campana },
       { id: "anuncios-3", title: "Cualificación", videoUrl: V.cualificacion },
     ],
@@ -203,13 +212,13 @@ export const BOVEDA_MODULES: BovedaModule[] = [
 ];
 
 export const BOVEDA_PRODUCTS: BovedaProduct[] = [
-  { slug: "cobra-x10", name: "Cobra x10", kind: "front", priceCents: 2700, modules: ["cobra-x10", "avatar"], pitch: "La oferta + el avatar", description: "La oferta que te deja cobrar diez veces más por el mismo servicio, y a quién vendérsela." },
-  { slug: "anuncios", name: "Kit completo de anuncios", kind: "bump", priceCents: 2700, modules: ["anuncios"], pitch: "Ads, campaña y cualificación", description: "Del anuncio que vende tu servicio a la campaña que filtra a los que pagan." },
-  { slug: "llamadas", name: "Masterclass de llamadas de venta", kind: "bump", priceCents: 2700, modules: ["llamadas"], pitch: "Cierra sin perseguir a nadie", description: "Cómo cerrar sin sonar a vendedor de seguros." },
-  { slug: "landing-vsl", name: "Landing + VSL", kind: "bump", priceCents: 2700, modules: ["landing-vsl"], pitch: "La página y el vídeo que venden por ti", description: "La página y el vídeo que venden por ti mientras duermes." },
+  { slug: "cobra-x10", name: "Cobra x10", kind: "front", priceCents: 2700, modules: ["cobra-x10", "avatar"], pitch: "La clase de la oferta x10", description: "La oferta que te deja cobrar diez veces más por el mismo servicio." },
+  { slug: "anuncios", name: "Kit completo de anuncios", kind: "bump", priceCents: 2700, modules: ["anuncios"], pitch: "Ads, campaña y cualificación", description: "Del anuncio que vende tu servicio a la campaña que filtra a los que pagan.", comingSoon: true },
+  { slug: "llamadas", name: "Masterclass de llamadas de venta", kind: "bump", priceCents: 2700, modules: ["llamadas"], pitch: "Cierra sin perseguir a nadie", description: "Cómo cerrar sin sonar a vendedor de seguros.", comingSoon: true },
+  { slug: "landing-vsl", name: "Landing + VSL", kind: "bump", priceCents: 2700, modules: ["landing-vsl"], pitch: "La página y el vídeo que venden por ti", description: "La página y el vídeo que venden por ti mientras duermes.", comingSoon: true },
   { slug: "boveda-completa", name: "Bóveda completa + El embudo de los 70.000€", kind: "oto", priceCents: 6700, modules: "*", pitch: "Todo lo que te falta + el embudo + el archivo de mentorías" },
-  { slug: "embudo-70k", name: "El embudo de los 70.000€", kind: "downsell", priceCents: 2700, modules: ["embudo-70k"], pitch: "El embudo completo con todos sus assets", description: "Cómo vendí 20 rebrandings sin enseñar ni un solo portfolio. Carta, landing, VSL y anuncios." },
-  { slug: "mentorias", name: "Archivo de mentorías", kind: "addon", priceCents: 4700, modules: ["mentorias"], pitch: "Las mentorías grabadas, por tema", description: "Las mentorías del Círculo grabadas y troceadas por tema. Gente real resolviendo su oferta, sus anuncios y sus llamadas en directo." },
+  { slug: "embudo-70k", name: "El embudo de los 70.000€", kind: "downsell", priceCents: 2700, modules: ["embudo-70k"], pitch: "El embudo completo con todos sus assets", description: "Cómo vendí 20 rebrandings sin enseñar ni un solo portfolio. Carta, landing, VSL y anuncios.", comingSoon: true },
+  { slug: "mentorias", name: "Archivo de mentorías", kind: "addon", priceCents: 4700, modules: ["mentorias"], pitch: "Las mentorías grabadas, por tema", description: "Las mentorías del Círculo grabadas y troceadas por tema. Gente real resolviendo su oferta, sus anuncios y sus llamadas en directo.", comingSoon: true },
 ];
 
 export const OTO_REDUCED_CENTS = 4700;
@@ -220,6 +229,11 @@ export const FOUNDER_DIRECT_LINE = {
   whatsapp: "34600000000", // placeholder: en vivo sale de app_settings.boveda_founder_line
   message: "Hola Mikel, soy fundador de la Bóveda y quería preguntarte una cosa:",
 };
+
+/** Enlace real (los recursos sin subir llevan "#" o "https://"). */
+const hasUrl = (url?: string | null) => /^https?:\/\/[^/\s]+/.test(url ?? "");
+export const lessonReady = (l: BovedaLesson) => l.available ?? hasUrl(l.videoUrl);
+export const resourceReady = (r: BovedaResource | BovedaGpt) => r.available ?? hasUrl(r.url);
 
 export const getModule = (slug: string) => BOVEDA_MODULES.find((m) => m.slug === slug);
 export const getProduct = (slug: string) => BOVEDA_PRODUCTS.find((p) => p.slug === slug);

@@ -23,8 +23,8 @@ import { toast } from "@/hooks/use-toast";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabase as any;
 
-interface Product { slug: string; name: string; kind: string; price_cents: number; unlocks: string[]; pitch: string | null; description: string | null; sort: number; active: boolean }
-interface Section { slug: string; product_slug: string; title: string; subtitle: string | null; sort: number }
+interface Product { slug: string; name: string; kind: string; price_cents: number; unlocks: string[]; pitch: string | null; description: string | null; sort: number; active: boolean; coming_soon: boolean }
+interface Section { slug: string; product_slug: string; title: string; subtitle: string | null; sort: number; coming_soon: boolean }
 interface Lesson { id: string; section_slug: string; title: string; description: string | null; video_url: string | null; sort: number }
 interface Resource { id: string; section_slug: string; kind: string; title: string; url: string; sort: number }
 interface Order { id: string; kind: string; email: string; items: string[]; amount_cents: number; status: string; parent_order_id: string | null; created_at: string; utm: Record<string, string> }
@@ -414,7 +414,7 @@ function Catalogo({ data }: { data: Data }) {
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Productos y precios</CardTitle>
-          <CardDescription>El precio cambia al momento en el checkout (Stripe cobra lo que pone aquí). El OTO baja a 47€ solo si ya tiene los 3 bumps.</CardDescription>
+          <CardDescription>El precio cambia al momento en el checkout (Stripe cobra lo que pone aquí). El OTO baja a 47€ solo si ya tiene los 3 bumps. Lo que está en “Próximamente” se enseña pero no se puede comprar; el OTO solo sale cuando no queda nada en “Próximamente”.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
           {data.products.map((p) => <ProductRow key={p.slug} p={p} />)}
@@ -434,8 +434,8 @@ function Catalogo({ data }: { data: Data }) {
 
 function ProductRow({ p }: { p: Product }) {
   const { busy, save } = useSaver();
-  const [f, setF] = useState({ name: p.name, price: String(p.price_cents / 100), pitch: p.pitch ?? "", description: p.description ?? "", active: p.active });
-  const dirty = f.name !== p.name || f.price !== String(p.price_cents / 100) || f.pitch !== (p.pitch ?? "") || f.description !== (p.description ?? "") || f.active !== p.active;
+  const [f, setF] = useState({ name: p.name, price: String(p.price_cents / 100), pitch: p.pitch ?? "", description: p.description ?? "", active: p.active, coming_soon: p.coming_soon });
+  const dirty = f.name !== p.name || f.price !== String(p.price_cents / 100) || f.pitch !== (p.pitch ?? "") || f.description !== (p.description ?? "") || f.active !== p.active || f.coming_soon !== p.coming_soon;
   return (
     <div className="grid gap-2 rounded-md border p-3 md:grid-cols-[1fr_90px_1fr_auto_auto] md:items-start">
       <div className="space-y-1">
@@ -450,14 +450,19 @@ function ProductRow({ p }: { p: Product }) {
         <Input placeholder="Pitch corto (checkout)" value={f.pitch} onChange={(e) => setF({ ...f, pitch: e.target.value })} />
         <Textarea rows={2} placeholder="Descripción" value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} />
       </div>
-      <label className="flex items-center gap-2 pt-2 text-xs"><Switch checked={f.active} onCheckedChange={(v) => setF({ ...f, active: v })} /> Activo</label>
+      <div className="space-y-2 pt-2">
+        <label className="flex items-center gap-2 text-xs"><Switch checked={f.active} onCheckedChange={(v) => setF({ ...f, active: v })} /> Activo</label>
+        {p.kind !== "oto" && (
+          <label className="flex items-center gap-2 text-xs"><Switch checked={f.coming_soon} onCheckedChange={(v) => setF({ ...f, coming_soon: v })} /> Próximamente</label>
+        )}
+      </div>
       <Button
         size="sm"
         disabled={!dirty || busy === p.slug}
         onClick={() => {
           const cents = Math.round(parseFloat(f.price.replace(",", ".")) * 100);
           if (!Number.isFinite(cents) || cents < 0) return toast({ variant: "destructive", title: "Precio no válido" });
-          save(p.slug, () => db.from("boveda_products").update({ name: f.name, price_cents: cents, pitch: f.pitch || null, description: f.description || null, active: f.active, updated_at: new Date().toISOString() }).eq("slug", p.slug));
+          save(p.slug, () => db.from("boveda_products").update({ name: f.name, price_cents: cents, pitch: f.pitch || null, description: f.description || null, active: f.active, coming_soon: f.coming_soon, updated_at: new Date().toISOString() }).eq("slug", p.slug));
         }}
       >
         {busy === p.slug ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
@@ -481,7 +486,14 @@ function SectionCard({ section, lessons, resources }: { section: Section; lesson
           <CardTitle className="text-base">{section.title}</CardTitle>
           <CardDescription>{section.subtitle} · producto <code>{section.product_slug}</code></CardDescription>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <label className="mr-2 flex items-center gap-2 text-xs">
+            <Switch
+              checked={section.coming_soon}
+              disabled={!!busy}
+              onCheckedChange={(v) => save(`soon-${section.slug}`, () => db.from("boveda_sections").update({ coming_soon: v }).eq("slug", section.slug))}
+            /> Próximamente
+          </label>
           <Button size="sm" variant="outline" onClick={addResource} disabled={!!busy}><Plus className="mr-1 h-4 w-4" />Recurso</Button>
           <Button size="sm" variant="outline" onClick={addLesson} disabled={!!busy}><Plus className="mr-1 h-4 w-4" />Clase</Button>
         </div>
@@ -509,7 +521,7 @@ function LessonRow({ l }: { l: Lesson }) {
       </div>
       <div className="space-y-1">
         <Input placeholder="URL del mp4 en la media library de GHL" value={f.video_url} onChange={(e) => setF({ ...f, video_url: e.target.value })} />
-        <p className="text-xs text-muted-foreground">{f.video_url ? "Con vídeo" : "Sin vídeo: sale como “clase en camino”"} · id {l.id}</p>
+        <p className="text-xs text-muted-foreground">{f.video_url ? "Con vídeo" : "Sin vídeo: sale como “Próximamente”"} · id {l.id}</p>
       </div>
       <div className="flex gap-1">
         <Button size="sm" disabled={!dirty || busy === l.id} onClick={() => save(l.id, () => db.from("boveda_lessons").update({ title: f.title, video_url: f.video_url.trim() || null, description: f.description || null, sort: parseInt(f.sort) || 0 }).eq("id", l.id))}>

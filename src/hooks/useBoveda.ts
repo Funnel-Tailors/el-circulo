@@ -12,6 +12,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { BOVEDA_MODULES, BOVEDA_PRODUCTS, FOUNDER_DIRECT_LINE, type BovedaCourse, type BovedaModule, type BovedaProduct } from "@/data/boveda-mock";
+import { lessonReady } from "@/data/boveda-mock";
 import { buildCatalog, unlockedModulesFor, type BovedaCatalog } from "@/lib/boveda-catalog";
 import { metaIds, newEventId, trackPixel } from "@/lib/boveda-pixel";
 import { useBovedaMock, type LessonProgress } from "./useBovedaMock";
@@ -50,8 +51,10 @@ const MOCK_CATALOG = buildCatalog(BOVEDA_PRODUCTS, BOVEDA_MODULES);
 
 const progressHelpers = (progress: Record<string, LessonProgress>) => ({
   courseProgress: (c: BovedaCourse) => {
-    const done = c.lessons.filter((l) => progress[l.id]?.completed).length;
-    return { done, total: c.lessons.length, pct: c.lessons.length ? Math.round((done / c.lessons.length) * 100) : 0 };
+    // Las clases en "Próximamente" no cuentan: si no, el curso nunca llegaría al 100%
+    const ready = c.lessons.filter(lessonReady);
+    const done = ready.filter((l) => progress[l.id]?.completed).length;
+    return { done, total: ready.length, pct: ready.length ? Math.round((done / ready.length) * 100) : 0 };
   },
 });
 
@@ -70,7 +73,7 @@ const useBovedaMockAdapter = (): BovedaState => {
     progress: m.progress,
     isUnlocked: m.isUnlocked,
     isCourseUnlocked: m.isCourseUnlocked,
-    courseProgress: m.courseProgress,
+    courseProgress: progressHelpers(m.progress).courseProgress,
     saveProgress: m.saveProgress,
     markCompleted: m.markCompleted,
     unlock: m.unlock,
@@ -85,10 +88,10 @@ interface LibraryResponse {
   founder: boolean;
   owned: string[];
   unlocked: string[];
-  products: { slug: string; name: string; kind: BovedaProduct["kind"]; price_cents: number; unlocks: string[]; pitch: string | null; description: string | null }[];
-  sections: { slug: string; product_slug: string; title: string; subtitle: string | null; testimonial: string | null; exclusive: boolean }[];
-  lessons: { id: string; section_slug: string; title: string; description: string | null; video_url: string | null }[];
-  resources: { section_slug: string; kind: string; title: string; description: string | null; url: string | null; icon: string | null }[];
+  products: { slug: string; name: string; kind: BovedaProduct["kind"]; price_cents: number; unlocks: string[]; pitch: string | null; description: string | null; coming_soon?: boolean }[];
+  sections: { slug: string; product_slug: string; title: string; subtitle: string | null; testimonial: string | null; exclusive: boolean; coming_soon?: boolean }[];
+  lessons: { id: string; section_slug: string; title: string; description: string | null; video_url: string | null; available?: boolean }[];
+  resources: { section_slug: string; kind: string; title: string; description: string | null; url: string | null; icon: string | null; available?: boolean }[];
   progress: { lesson_id: string; seconds: number; duration: number; completed: boolean; updated_at: string }[];
   founder_line: FounderLine | null;
 }
@@ -101,15 +104,16 @@ const toCatalog = (r: LibraryResponse): BovedaCatalog => {
     subtitle: s.subtitle ?? "",
     testimonial: s.testimonial ?? "",
     exclusive: s.exclusive,
+    comingSoon: !!s.coming_soon,
     lessons: r.lessons
       .filter((l) => l.section_slug === s.slug)
-      .map((l) => ({ id: l.id, title: l.title, description: l.description ?? undefined, videoUrl: l.video_url })),
+      .map((l) => ({ id: l.id, title: l.title, description: l.description ?? undefined, videoUrl: l.video_url, available: l.available })),
     resources: r.resources
       .filter((x) => x.section_slug === s.slug && x.kind !== "gpt")
-      .map((x) => ({ title: x.title, kind: x.kind as "pdf" | "plantilla" | "swipe", url: x.url ?? "" })),
+      .map((x) => ({ title: x.title, kind: x.kind as "pdf" | "plantilla" | "swipe", url: x.url ?? "", available: x.available })),
     gpts: r.resources
       .filter((x) => x.section_slug === s.slug && x.kind === "gpt")
-      .map((x) => ({ name: x.title, description: x.description ?? "", url: x.url ?? "", icon: x.icon ?? "🤖" })),
+      .map((x) => ({ name: x.title, description: x.description ?? "", url: x.url ?? "", icon: x.icon ?? "🤖", available: x.available })),
   }));
   const products: BovedaProduct[] = r.products.map((p) => ({
     slug: p.slug,
@@ -120,6 +124,7 @@ const toCatalog = (r: LibraryResponse): BovedaCatalog => {
     modules: p.unlocks.includes("*") ? "*" : modules.filter((m) => p.unlocks.includes(m.productSlug)).map((m) => m.slug),
     pitch: p.pitch ?? "",
     description: p.description ?? undefined,
+    comingSoon: !!p.coming_soon,
   }));
   return buildCatalog(products, modules);
 };

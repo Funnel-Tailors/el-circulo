@@ -148,7 +148,7 @@ export const LessonPlayer = ({
       <div className={cn("relative aspect-video w-full overflow-hidden rounded-xl border border-white/[0.08] bg-white/[0.02]", className)}>
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-center">
           <Play className="h-7 w-7 text-foreground/20" />
-          <p className="font-display text-xs font-black uppercase tracking-[0.18em] text-foreground/35">Clase en camino</p>
+          <p className="font-display text-xs font-black uppercase tracking-[0.18em] text-foreground/35">Próximamente</p>
         </div>
       </div>
     );

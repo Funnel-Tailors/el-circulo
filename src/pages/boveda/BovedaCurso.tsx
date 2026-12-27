@@ -12,6 +12,7 @@ import { LessonPlayer } from "@/components/boveda/LessonPlayer";
 import { GptRow, ResourceRow } from "@/components/boveda/ModuleExtras";
 import { RequireAlumno } from "@/components/boveda/RequireAlumno";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { lessonReady } from "@/data/boveda-mock";
 import { useBoveda } from "@/hooks/useBoveda";
 import { cn } from "@/lib/utils";
 
@@ -25,14 +26,16 @@ const BovedaCurso = () => {
 
   if (!ready) return <RequireAlumno>{null}</RequireAlumno>;
   if (!course) return <Navigate to="/boveda" replace />;
+  const lessons = course.lessons.filter(lessonReady);
+  if (course.product.comingSoon || !lessons.length) return <Navigate to="/boveda" replace />;
   if (!isCourseUnlocked(course)) return <Navigate to={`/boveda?desbloquear=${course.slug}`} replace />;
 
   const requested = params.get("clase");
   const lesson =
-    course.lessons.find((l) => l.id === requested) ?? course.lessons.find((l) => !progress[l.id]?.completed) ?? course.lessons[0];
+    lessons.find((l) => l.id === requested) ?? lessons.find((l) => !progress[l.id]?.completed) ?? lessons[0];
   const module = course.modules.find((m) => m.lessons.some((l) => l.id === lesson.id))!;
-  const idx = course.lessons.findIndex((l) => l.id === lesson.id);
-  const next = course.lessons[idx + 1];
+  const idx = lessons.findIndex((l) => l.id === lesson.id);
+  const next = lessons[idx + 1];
   const done = !!progress[lesson.id]?.completed;
   const { pct, done: doneCount, total } = courseProgress(course);
 

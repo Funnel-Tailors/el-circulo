@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Lock } from "lucide-react";
+import { Clock, Lock } from "lucide-react";
 import { BovedaShell } from "@/components/boveda/BovedaShell";
 import { UnlockSheet } from "@/components/boveda/UnlockSheet";
 import { GptRow, ResourceRow } from "@/components/boveda/ModuleExtras";
@@ -21,10 +21,16 @@ const BovedaRecursos = () => {
             const unlocked = isUnlocked(m.slug);
             return (
               <section key={m.slug}>
-                <h2 className={`mb-2 font-display text-sm font-black uppercase tracking-[-0.01em] ${unlocked ? "text-foreground" : "text-foreground/45"}`}>
+                <h2 className={`mb-2 font-display text-sm font-black uppercase tracking-[-0.01em] ${unlocked && !m.comingSoon ? "text-foreground" : "text-foreground/45"}`}>
                   {m.title}
                 </h2>
-                {unlocked ? (
+                {m.comingSoon ? (
+                  <div className="flex w-full items-center gap-3 rounded-xl border border-dashed border-white/10 px-4 py-3.5 text-sm text-foreground/40">
+                    <Clock className="h-4 w-4 shrink-0" />
+                    <span className="flex-1">{[...m.resources.map((r) => r.title), ...m.gpts.map((g) => `GPT ${g.name}`)].join(" · ")}</span>
+                    <span className="shrink-0 text-[11px]">Próximamente</span>
+                  </div>
+                ) : unlocked ? (
                   <div className="grid gap-2 sm:grid-cols-2">
                     {m.resources.map((r) => (
                       <ResourceRow key={r.title} resource={r} />

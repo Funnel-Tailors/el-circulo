@@ -10,7 +10,7 @@ import { corsHeaders, json, serviceClient } from '../_shared/auth.ts'
 import { stripe } from '../_shared/stripe.ts'
 import { clientIp } from '../_shared/meta-capi.ts'
 import {
-  DOWNSELL_SLUG, OTO_SLUG, chargeSavedCard, returnBase, loadProducts, otoPriceCents, ownedSlugs,
+  DOWNSELL_SLUG, OTO_SLUG, chargeSavedCard, downsellAvailable, isSellable, otoAvailable, returnBase, loadProducts, otoPriceCents, ownedSlugs,
   processCheckoutSession, recordCharge, unlockedProducts, type Member,
 } from '../_shared/boveda.ts'
 
@@ -30,6 +30,7 @@ Deno.serve(async (req) => {
 
     // ── OTO / downsell tras el checkout ──
     if (offer === 'oto' || offer === 'downsell') {
+      if (!(offer === 'oto' ? otoAvailable(products) : downsellAvailable(products))) return json({ error: 'Oferta no disponible todavía' }, 400)
       const sessionId = String(body.session_id || '')
       if (!sessionId.startsWith('cs_')) return json({ error: 'Sesión no válida' }, 400)
       const session = await stripe(`/checkout/sessions/${sessionId}?expand[]=payment_intent`)
@@ -71,7 +72,7 @@ Deno.serve(async (req) => {
 
       const slug = String(body.product_slug || '')
       const product = products.get(slug)
-      if (!product?.active || product.kind === 'oto') return json({ error: 'Producto no disponible' }, 400)
+      if (!isSellable(product) || product.kind === 'oto') return json({ error: 'Producto no disponible' }, 400)
       const owned = await ownedSlugs(supabase, member.user_id)
       if (unlockedProducts(owned, products, member.founder).has(slug)) return json({ ok: true, already: true })
 

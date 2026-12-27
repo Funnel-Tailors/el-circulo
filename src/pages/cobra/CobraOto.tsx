@@ -12,19 +12,19 @@ import { BOVEDA_COURSES, formatEUR } from "@/data/boveda-mock";
 import { useCobraOffer } from "./useCobraOffer";
 
 const CobraOto = () => {
-  const { state, status, busy, accept, toDownsell } = useCobraOffer();
+  const { state, status, busy, accept, toDownsell } = useCobraOffer("oto");
 
   if (status === "missing") return <Navigate to="/" replace />;
   if (status !== "ready" || !state) {
     return (
-      <FunnelStep step={1}>
+      <FunnelStep step={status === "skipping" ? 2 : 1}>
         <div className="flex flex-col items-center gap-3 py-24 text-center">
           {status === "error" ? (
             <p className="text-sm text-foreground/60">Tu pago está hecho y el acceso va de camino a tu email. Si no llega en unos minutos, escríbenos.</p>
           ) : (
             <>
               <Loader2 className="h-6 w-6 animate-spin text-foreground/50" />
-              <p className="text-sm text-foreground/50">Confirmando tu pago…</p>
+              <p className="text-sm text-foreground/50">{status === "skipping" ? "Pago hecho. Abriendo tu clase…" : "Confirmando tu pago…"}</p>
             </>
           )}
         </div>

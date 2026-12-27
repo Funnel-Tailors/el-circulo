@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -18,7 +18,8 @@ import { CobraCheckout } from "@/components/cobra/CobraCheckout";
 import { CHECKOUT_ANCHOR, CobraCta } from "@/components/cobra/CobraCta";
 import { StickyCta } from "@/components/cobra/StickyCta";
 import { featuredInterview, successCases } from "@/data/roadmap";
-import { BOVEDA_TIMELINE } from "@/data/boveda-timeline";
+import { bovedaTimeline } from "@/data/boveda-timeline";
+import { useBovedaProducts } from "@/hooks/useBovedaProducts";
 import { renderInline } from "@/components/carta/CartaInline";
 import { ChatProof } from "@/components/carta/ChatProof";
 import { useCartaBlocks } from "@/hooks/useCartaBlocks";
@@ -224,6 +225,8 @@ export const CartaContent = ({ blocks, mode = "lead_magnet" }: { blocks: CartaBl
   const [done, setDone] = useState(false);
   const onSuccess = () => setDone(true);
   const low = mode === "low_ticket";
+  const catalog = useBovedaProducts();
+  const timeline = useMemo(() => bovedaTimeline(catalog), [catalog]);
   const checkoutSource = low ? checkoutSourceOf(blocks) : undefined;
 
   return (
@@ -273,7 +276,7 @@ export const CartaContent = ({ blocks, mode = "lead_magnet" }: { blocks: CartaBl
                 return (
                   <div key={b.id}>
                     <section className="mx-auto max-w-4xl px-5 pt-10" aria-label="Qué hay dentro">
-                      <StellarTimeline days={BOVEDA_TIMELINE} label="Módulo" />
+                      <StellarTimeline days={timeline} label="Módulo" />
                     </section>
                     <div className={`${column} my-10`}>
                       <CobraCheckout id={CHECKOUT_ANCHOR} />

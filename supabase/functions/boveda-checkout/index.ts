@@ -6,7 +6,7 @@
 import { corsHeaders, json, serviceClient } from '../_shared/auth.ts'
 import { stripe } from '../_shared/stripe.ts'
 import { clientIp, sendCapi } from '../_shared/meta-capi.ts'
-import { BUMP_SLUGS, EMAIL_RE, SITE_URL, loadProducts, returnBase } from '../_shared/boveda.ts'
+import { BUMP_SLUGS, EMAIL_RE, SITE_URL, isSellable, loadProducts, returnBase } from '../_shared/boveda.ts'
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
@@ -17,14 +17,16 @@ Deno.serve(async (req) => {
     const email = String(body.email || '').trim().toLowerCase()
     if (!EMAIL_RE.test(email)) return json({ error: 'Email inválido' }, 400)
 
-    const bumps: string[] = Array.isArray(body.bumps) ? body.bumps.filter((b: string) => BUMP_SLUGS.includes(b)) : []
-    const items = ['cobra-x10', ...new Set(bumps)]
-
     const supabase = serviceClient()
     const products = await loadProducts(supabase)
+    // Los bumps en "Próximamente" se descartan aunque los pida el cliente
+    const bumps: string[] = Array.isArray(body.bumps)
+      ? body.bumps.filter((b: string) => BUMP_SLUGS.includes(b) && isSellable(products.get(b)))
+      : []
+    const items = ['cobra-x10', ...new Set(bumps)]
     const line_items = items.map((slug) => {
       const p = products.get(slug)
-      if (!p?.active) throw new Error(`Producto no disponible: ${slug}`)
+      if (!isSellable(p)) throw new Error(`Producto no disponible: ${slug}`)
       return { quantity: 1, price_data: { currency: 'eur', unit_amount: p.price_cents, product_data: { name: p.name } } }
     })
 

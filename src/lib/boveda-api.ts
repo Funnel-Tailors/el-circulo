@@ -7,6 +7,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { BOVEDA_LIVE } from "@/hooks/useBoveda";
 import { mockCompleteOrder } from "@/hooks/useBovedaMock";
 import { clearOrder, loadOrder, orderTotalCents, otoPriceCents, saveOrder } from "@/lib/cobra-order";
+import { BOVEDA_MODULES, BOVEDA_PRODUCTS } from "@/data/boveda-mock";
+import { offersAvailable } from "@/lib/boveda-catalog";
 import { metaIds, newEventId, trackPixel, utmParams } from "@/lib/boveda-pixel";
 
 const EVENT_KEY = "cobra-event-id";
@@ -63,20 +65,24 @@ export interface OfferState {
   owned: string[];
   otoPriceCents: number;
   checkoutTotalCents: number;
+  /** false mientras lo que venden siga en "Próximamente" */
+  otoAvailable: boolean;
+  downsellAvailable: boolean;
 }
 
 export const loadOfferState = async (sessionId: string | null): Promise<OfferState | null> => {
   if (!BOVEDA_LIVE) {
     const order = loadOrder();
     if (!order) return null;
-    return { email: order.email, owned: order.items, otoPriceCents: otoPriceCents(order.items), checkoutTotalCents: orderTotalCents(order.items) };
+    const offers = offersAvailable(BOVEDA_PRODUCTS, BOVEDA_MODULES);
+    return { otoAvailable: offers.oto, downsellAvailable: offers.downsell, email: order.email, owned: order.items, otoPriceCents: otoPriceCents(order.items), checkoutTotalCents: orderTotalCents(order.items) };
   }
   if (!sessionId) return null;
   // El webhook puede tardar un pelín: reintenta si el pago aún figura pendiente
   for (let i = 0; i < 4; i++) {
     try {
-      const r = await invoke<{ email: string; owned: string[]; oto_price_cents: number; checkout_total_cents: number }>("boveda-redeem", { session_id: sessionId });
-      const state = { email: r.email, owned: r.owned, otoPriceCents: r.oto_price_cents, checkoutTotalCents: r.checkout_total_cents };
+      const r = await invoke<{ email: string; owned: string[]; oto_price_cents: number; checkout_total_cents: number; oto_available?: boolean; downsell_available?: boolean }>("boveda-redeem", { session_id: sessionId });
+      const state = { email: r.email, owned: r.owned, otoPriceCents: r.oto_price_cents, checkoutTotalCents: r.checkout_total_cents, otoAvailable: !!r.oto_available, downsellAvailable: !!r.downsell_available };
       firePurchaseOnce(sessionId, state);
       return state;
     } catch (e) {

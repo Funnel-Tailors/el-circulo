@@ -3,7 +3,7 @@
  * Misma forma en modo mock (src/data/boveda-mock.ts) y en vivo (boveda-library),
  * para que los componentes no sepan de dónde vienen los datos.
  */
-import type { BovedaCourse, BovedaLesson, BovedaModule, BovedaProduct } from "@/data/boveda-mock";
+import { lessonReady, resourceReady, type BovedaCourse, type BovedaLesson, type BovedaModule, type BovedaProduct } from "@/data/boveda-mock";
 
 export interface BovedaCatalog {
   products: BovedaProduct[];
@@ -15,7 +15,32 @@ export interface BovedaCatalog {
   getLesson: (id: string) => { lesson: BovedaLesson; module: BovedaModule } | undefined;
 }
 
-export const buildCatalog = (products: BovedaProduct[], modules: BovedaModule[]): BovedaCatalog => {
+/** Lo que está en "Próximamente" deja sin abrir todo lo que cuelga de él. */
+const withAvailability = (products: BovedaProduct[], modules: BovedaModule[]): BovedaModule[] => {
+  const soon = new Set(products.filter((p) => p.comingSoon).map((p) => p.slug));
+  return modules.map((m) => {
+    const comingSoon = !!m.comingSoon || soon.has(m.productSlug);
+    return {
+      ...m,
+      comingSoon,
+      lessons: m.lessons.map((l) => ({ ...l, available: !comingSoon && lessonReady(l) })),
+      resources: m.resources.map((r) => ({ ...r, available: !comingSoon && resourceReady(r) })),
+      gpts: m.gpts.map((g) => ({ ...g, available: !comingSoon && resourceReady(g) })),
+    };
+  });
+};
+
+/** Qué ofertas post-compra se pueden vender (mismo criterio que las edge functions). */
+export const offersAvailable = (products: BovedaProduct[], modules: BovedaModule[]) => {
+  const soon = (slug: string) => !!products.find((p) => p.slug === slug)?.comingSoon;
+  return {
+    oto: !products.some((p) => p.comingSoon) && !modules.some((m) => m.comingSoon),
+    downsell: !soon("embudo-70k") && !modules.some((m) => m.productSlug === "embudo-70k" && m.comingSoon),
+  };
+};
+
+export const buildCatalog = (products: BovedaProduct[], rawModules: BovedaModule[]): BovedaCatalog => {
+  const modules = withAvailability(products, rawModules);
   const courses: BovedaCourse[] = products
     .filter((p) => p.modules !== "*")
     .map((p) => {

@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { acceptOffer, finishFunnel, loadOfferState, type OfferState } from "@/lib/boveda-api";
 
-/** Estado y acciones de las páginas post-compra (OTO y downsell). */
-export const useCobraOffer = () => {
+/**
+ * Estado y acciones de las páginas post-compra (OTO y downsell).
+ * Si la oferta de esta página está en "Próximamente" se la salta: OTO → downsell → Bóveda.
+ */
+export const useCobraOffer = (offer: "oto" | "downsell") => {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const sessionId = params.get("session_id");
@@ -41,6 +44,16 @@ export const useCobraOffer = () => {
     }
   }, [navigate, sessionId]);
 
+  const available = !!state && (offer === "oto" ? state.otoAvailable : state.downsellAvailable);
+  const skipping = !!state && !available;
+  const skipped = useRef(false);
+  useEffect(() => {
+    if (!skipping || skipped.current) return;
+    skipped.current = true;
+    if (offer === "oto" && state?.downsellAvailable) navigate(`/cobra-x10/ultima${sessionId ? `?session_id=${sessionId}` : ""}`, { replace: true });
+    else void finish();
+  }, [finish, navigate, offer, sessionId, skipping, state]);
+
   const accept = useCallback(
     async (offer: "oto" | "downsell", valueCents: number) => {
       setBusy(true);
@@ -58,5 +71,5 @@ export const useCobraOffer = () => {
 
   const toDownsell = () => navigate(`/cobra-x10/ultima${sessionId ? `?session_id=${sessionId}` : ""}`);
 
-  return { state, status, busy, accept, finish, toDownsell };
+  return { state, status: skipping ? ("skipping" as const) : status, busy, accept, finish, toDownsell };
 };

@@ -1,12 +1,14 @@
 /** CTA fijo abajo en móvil mientras el checkout no está en pantalla. */
 import { useEffect, useState } from "react";
 import { Lock } from "lucide-react";
-import { formatEUR, getProduct } from "@/data/boveda-mock";
+import { formatEUR } from "@/data/boveda-mock";
+import { useBovedaProducts } from "@/hooks/useBovedaProducts";
 import { cn } from "@/lib/utils";
 import { CHECKOUT_ANCHOR } from "./CobraCta";
 
 export const StickyCta = () => {
   const [show, setShow] = useState(false);
+  const { getProduct } = useBovedaProducts();
 
   useEffect(() => {
     let checkoutVisible = false;
@@ -45,7 +47,7 @@ export const StickyCta = () => {
         href={`#${CHECKOUT_ANCHOR}`}
         className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-white font-display text-sm font-black uppercase tracking-[0.02em] text-black"
       >
-        <Lock className="h-4 w-4" /> Entrar por {formatEUR(getProduct("cobra-x10")!.priceCents)}
+        <Lock className="h-4 w-4" /> Entrar por {formatEUR(getProduct("cobra-x10").priceCents)}
       </a>
     </div>
   );

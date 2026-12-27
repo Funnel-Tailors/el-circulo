@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Check, ChevronDown } from "lucide-react";
-import type { BovedaCourse } from "@/data/boveda-mock";
+import { lessonReady, type BovedaCourse } from "@/data/boveda-mock";
 import type { LessonProgress } from "@/hooks/useBoveda";
 import { cn } from "@/lib/utils";
 
@@ -50,6 +50,14 @@ export const CourseSidebar = ({ course, currentLessonId, progress, pct, onNaviga
                   {m.lessons.map((l) => {
                     const active = l.id === currentLessonId;
                     const done = progress[l.id]?.completed;
+                    if (!lessonReady(l)) {
+                      return (
+                        <li key={l.id} className={cn("mx-2 flex items-center gap-2 py-2.5 pr-3 text-sm text-foreground/35", showSets ? "pl-5" : "pl-3")}>
+                          <span className="flex-1 leading-snug">{l.title}</span>
+                          <span className="shrink-0 text-[11px]">Próximamente</span>
+                        </li>
+                      );
+                    }
                     return (
                       <li key={l.id}>
                         <Link

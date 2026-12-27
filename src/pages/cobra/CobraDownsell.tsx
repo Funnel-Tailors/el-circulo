@@ -7,13 +7,13 @@ import { formatEUR, getCourse } from "@/data/boveda-mock";
 import { useCobraOffer } from "./useCobraOffer";
 
 const CobraDownsell = () => {
-  const { state, status, busy, accept, finish } = useCobraOffer();
+  const { state, status, busy, accept, finish } = useCobraOffer("downsell");
   const course = getCourse("embudo-70k")!;
 
   if (status === "missing") return <Navigate to="/" replace />;
   if (status !== "ready" || !state) {
     return (
-      <FunnelStep step={1}>
+      <FunnelStep step={status === "skipping" ? 2 : 1}>
         <div className="flex justify-center py-24">
           <Loader2 className="h-6 w-6 animate-spin text-foreground/50" />
         </div>

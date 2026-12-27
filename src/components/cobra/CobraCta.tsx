@@ -1,12 +1,14 @@
 /** CTA "Entrar por 27€" de la carta: botón de partículas, sin recuadro, que baja al checkout. */
 import { Lock } from "lucide-react";
 import { ParticleButton } from "@/components/premium";
-import { formatEUR, getProduct } from "@/data/boveda-mock";
+import { formatEUR } from "@/data/boveda-mock";
+import { useBovedaProducts } from "@/hooks/useBovedaProducts";
 
 export const CHECKOUT_ANCHOR = "entrar";
 
 export const CobraCta = ({ note }: { note?: string }) => {
-  const price = formatEUR(getProduct("cobra-x10")!.priceCents);
+  const { getProduct } = useBovedaProducts();
+  const price = formatEUR(getProduct("cobra-x10").priceCents);
   return (
     <div className="pt-6 text-center">
       <ParticleButton href={`#${CHECKOUT_ANCHOR}`}>

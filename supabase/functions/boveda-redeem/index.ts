@@ -5,7 +5,7 @@
 // También devuelve el estado del pedido para la página de OTO.
 import { corsHeaders, json, serviceClient } from '../_shared/auth.ts'
 import { stripe } from '../_shared/stripe.ts'
-import { loadProducts, otoPriceCents, ownedSlugs, processCheckoutSession, sessionTokenFor, verifyAccessToken } from '../_shared/boveda.ts'
+import { downsellAvailable, loadProducts, otoAvailable, otoPriceCents, ownedSlugs, processCheckoutSession, sessionTokenFor, verifyAccessToken } from '../_shared/boveda.ts'
 
 const SESSION_LOGIN_WINDOW_MS = 24 * 3600 * 1000
 
@@ -38,6 +38,8 @@ Deno.serve(async (req) => {
       email: done.member.email,
       owned,
       oto_price_cents: otoPriceCents(owned, products),
+      oto_available: otoAvailable(products),
+      downsell_available: downsellAvailable(products),
       checkout_total_cents: session.amount_total,
     }
     // El login solo cuando lo pide (al terminar el funnel), no al pintar el OTO
