@@ -174,8 +174,9 @@ export const PortalConfigPanel = ({ projectId, onboardingId }: { projectId: stri
           <div className="space-y-2 rounded-lg border border-white/10 p-3">
             <div className="text-[11px] uppercase tracking-wide text-foreground/40">LinkedIn · segundo toque</div>
             <div className="space-y-1.5">
-              <Label className="text-foreground/80 text-xs">Mensaje (se copia al abrir el perfil). Variables: {"{first_name}"}, {"{company}"}</Label>
+              <Label className="text-foreground/80 text-xs">Mensaje (se copia al abrir el perfil). Variables: {"{first_name}"}, {"{company}"}, {"{when}"} (this morning / earlier today / yesterday / the other day)</Label>
               <GlowTextarea rows={4} value={cfg.linkedin?.message ?? ""}
+                placeholder="Hi {first_name}, Anabel here 👋 Just wanted to put a face to the email I sent you {when}. Glad to connect! Did you get a chance to take a look?"
                 onChange={(e) => setCfg((c) => ({ ...c, linkedin: { ...c.linkedin, message: e.target.value } }))} />
             </div>
             <div className="grid grid-cols-[120px_1fr] items-center gap-2">

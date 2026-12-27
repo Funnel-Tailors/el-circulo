@@ -18,8 +18,25 @@ interface LinkedinData {
   message_template?: string; pending_total?: number; leads?: LinkedinLead[];
 }
 
+// Cuándo se le mandó el correo, en el tono de la secuencia (inglés): "this morning", "yesterday"…
+const whenSent = (iso: string) => {
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return "the other day";
+  const today = new Date();
+  const yesterday = new Date(); yesterday.setDate(today.getDate() - 1);
+  if (d.toDateString() === today.toDateString()) return d.getHours() < 14 ? "this morning" : "earlier today";
+  if (d.toDateString() === yesterday.toDateString()) return "yesterday";
+  return "the other day";
+};
+
 const fillMessage = (tpl: string, l: LinkedinLead) =>
-  tpl.replace(/\{first_name\}/g, l.first_name || "").replace(/\{company\}/g, l.company_name || "").trim();
+  tpl
+    .replace(/\{first_name\}/g, l.first_name || "")
+    .replace(/\{company\}/g, l.company_name || "")
+    .replace(/\{when\}/g, whenSent(l.last_contacted_at))
+    .replace(/[ \t]{2,}/g, " ")
+    .replace(/ ([,.!?])/g, "$1")
+    .trim();
 
 const copyText = async (text: string) => {
   try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
@@ -34,9 +51,13 @@ const LeadRow = ({ lead, template, onTouch }: { lead: LinkedinLead; template: st
   const done = !!lead.touched_at;
 
   // Un clic: abre LinkedIn y deja el mensaje en el portapapeles para pegarlo.
+  // Se copia ANTES de abrir: con la pestaña nueva en primer plano el navegador rechaza el portapapeles.
   const openLinkedin = async () => {
+    const copied = message ? copyText(message) : null;
     window.open(lead.linkedin_url, "_blank", "noopener,noreferrer");
-    if (message && (await copyText(message))) toast.success("Mensaje copiado · pégalo en LinkedIn");
+    if (!copied) return;
+    if (await copied) toast.success("Mensaje copiado · pégalo en LinkedIn");
+    else toast.error("No se pudo copiar, usa el botón de copiar");
   };
   const copyOnly = async () => {
     if (await copyText(message)) toast.success("Mensaje copiado");
